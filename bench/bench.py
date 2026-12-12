@@ -517,6 +517,14 @@ def build_methodology(quick: bool, pool_size: int, pulse_reason: str = "") -> di
             "would measure TCP timers rather than HTTP).",
             "No TLS either side, localhost only, Python both sides: "
             "treat ratios as directional, not as production claims.",
+            "The HTTP baseline server is stdlib ThreadingHTTPServer, "
+            "not a production server (nginx/uvicorn/Go would be far "
+            "faster, especially under concurrency); the concurrent "
+            "gap partly measures that, not HTTP/1.1 itself.",
+            "The large payload is repetitive JSON and compresses "
+            "extremely well; Pulse negotiates zlib in-protocol while "
+            "the HTTP baseline sends no gzip. Real APIs with gzip/"
+            "brotli would close most of the large-payload byte gap.",
         ],
     }
 
