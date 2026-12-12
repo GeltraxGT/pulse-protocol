@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse Protocol — a binary wire protocol for APIs (research toy)</title>
+<meta name="description" content="Pulse is a small binary framed protocol with multiplexed streams, typed headers, compression negotiation and resumable sessions. Research toy, benchmarked honestly against HTTP/1.1 + JSON on localhost.">
+<link rel="stylesheet" href="pulse.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <p class="brand"><span class="brand-mark" aria-hidden="true"></span>Pulse Protocol</p>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#benchmark">Benchmark</a>
+      <a href="#limits">Honest limits</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="hero">
+    <h1>What if HTTP were designed today, for APIs?</h1>
+    <p class="lede">
+      Pulse is a small binary wire protocol: framed messages, many multiplexed
+      streams over one connection, typed headers, negotiated compression, and
+      resumable sessions with request deduplication. It is a
+      <strong>research toy</strong> — not a standards proposal, not
+      wire-compatible with anything, and it has no TLS.
+    </p>
+    <ul class="hero-facts">
+      <li>13-byte frame headers, stream ids, per-connection sequence numbers</li>
+      <li>Typed headers: strings, ints, bools, bytes, float64</li>
+      <li>zlib compression negotiated in SETTINGS, used only when smaller</li>
+      <li>Reconnect + resume: unacked requests resent, server dedupes</li>
+    </ul>
+  </section>
+
+  <section id="how" aria-labelledby="how-heading">
+    <h2 id="how-heading">Multiplexed streams vs request/response</h2>
+    <p>
+      On Pulse, frames from different streams interleave over a single
+      connection, so one slow response does not block the others. On
+      HTTP/1.1, each connection carries one request/response exchange at a
+      time — parallelism means opening more connections.
+    </p>
+
+    <div class="controls">
+      <button id="play-pause" type="button" aria-pressed="false">Pause animation</button>
+      <button id="restart" type="button">Restart</button>
+      <p class="controls-note" id="motion-note"></p>
+    </div>
+
+    <figure class="diagram" aria-labelledby="diagram-caption">
+      <div class="lane">
+        <div class="lane-head">
+          <h3>Pulse — one connection, many streams</h3>
+          <ul class="legend" aria-label="Stream colours">
+            <li><span class="swatch s1" aria-hidden="true"></span>Stream 1</li>
+            <li><span class="swatch s3" aria-hidden="true"></span>Stream 3</li>
+            <li><span class="swatch s5" aria-hidden="true"></span>Stream 5</li>
+            <li><span class="swatch s7" aria-hidden="true"></span>Stream 7</li>
+          </ul>
+        </div>
+        <div class="track" id="pulse-track" aria-hidden="true"></div>
+        <p class="lane-note">HEADERS and DATA frames from four streams interleave; order is kept within each stream, not across streams.</p>
+      </div>
+
+      <div class="lane">
+        <div class="lane-head">
+          <h3>HTTP/1.1 — one connection, one exchange at a time</h3>
+        </div>
+        <div class="track" id="http-track" aria-hidden="true"></div>
+        <p class="lane-note">Each request waits for the previous response on this connection. Clients open a pool of connections to get parallelism.</p>
+      </div>
+
+      <figcaption id="diagram-caption">
+        Diagram: coloured frames travel left to right. In the Pulse lane,
+        frames belonging to four different streams are mixed together on one
+        wire. In the HTTP/1.1 lane, request and response blocks strictly
+        alternate, one exchange finishing before the next begins.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="benchmark" aria-labelledby="benchmark-heading">
+    <h2 id="benchmark-heading">Benchmark: Pulse vs HTTP/1.1 + JSON</h2>
+    <p>
+      The same deterministic JSON API served over both protocols, measured on
+      localhost with no TLS on either side. Full methodology is written into
+      the results file by the benchmark itself.
+    </p>
+    <div id="bench-results" aria-live="polite">
+      <p class="state state-loading" id="bench-loading">Loading benchmark results…</p>
+    </div>
+  </section>
+
+  <section id="limits" aria-labelledby="limits-heading">
+    <h2 id="limits-heading">Honest limits</h2>
+    <ul class="limits">
+      <li><strong>Research toy.</strong> Not a standard, not a proposal, not wire-compatible with HTTP/2, HTTP/3, or anything else.</li>
+      <li><strong>No TLS.</strong> Pulse v1 is plaintext. Do not send anything sensitive over it.</li>
+      <li><strong>Localhost benchmarks.</strong> No real network, no packet loss, no TLS handshake costs on either side; Python on both sides. Ratios are directional, not production claims.</li>
+      <li><strong>In-memory resume cache.</strong> Dedupe state vanishes when the server restarts and is bounded in size.</li>
+      <li><strong>No server push.</strong> Even stream ids are reserved but unused in v1.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Pulse Protocol — part of Crazy Concepts “Future Stack”. Built to be read, run, and argued with.</p>
+  </div>
+</footer>
+
+<script src="pulse.js"></script>
+</body>
+</html>
