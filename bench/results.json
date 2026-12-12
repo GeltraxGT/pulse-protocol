@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-12T14:30:01+00:00",
+  "methodology": {
+    "transport": "localhost TCP (127.0.0.1), ephemeral ports",
+    "tls": "none on either side (Pulse v1 has no TLS; HTTP baseline is plain)",
+    "python_version": "3.12.3",
+    "python_implementation": "CPython",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "machine_note": "Single developer/CI machine, both servers and clients in the same process host; numbers are indicative, not portable.",
+    "same_handler": "Both sides run bench.http_baseline.handle_api with identical deterministic JSON payloads.",
+    "quick_mode": false,
+    "http": {
+      "server": "stdlib http.server ThreadingHTTPServer, HTTP/1.1 keep-alive",
+      "client": "stdlib http.client",
+      "connection_pool_size": 10
+    },
+    "pulse": {
+      "server": "pulse.server.PulseServer (asyncio, slice A)",
+      "client": "pulse.client.PulseClient, one connection, multiplexed streams",
+      "available": true,
+      "unavailable_reason": null
+    },
+    "fairness_notes": [
+      "Latency/concurrent scenarios exclude connection setup: the Pulse connection and the HTTP pool are established and warmed before timing.",
+      "Concurrent scenario: Pulse sends all requests multiplexed over ONE connection; HTTP sends them concurrently over a pool of 10 keep-alive connections (HTTP/1.1 has no multiplexing, so one connection would serialise it \u2014 the pool is the realistic client configuration, and its size is stated here rather than hidden).",
+      "Bytes scenarios include everything on the wire from a fresh connection: Pulse preface + SETTINGS + frame headers, HTTP request/response headers, counted by a TCP proxy in both directions.",
+      "HTTP sockets use TCP_NODELAY (otherwise Nagle + delayed ACK adds a ~40 ms stall per small response on localhost, which would measure TCP timers rather than HTTP).",
+      "No TLS either side, localhost only, Python both sides: treat ratios as directional, not as production claims.",
+      "The HTTP baseline server is stdlib ThreadingHTTPServer, not a production server (nginx/uvicorn/Go would be far faster, especially under concurrency); the concurrent gap partly measures that, not HTTP/1.1 itself.",
+      "The large payload is repetitive JSON and compresses extremely well; Pulse negotiates zlib in-protocol while the HTTP baseline sends no gzip. Real APIs with gzip/brotli would close most of the large-payload byte gap."
+    ]
+  },
+  "scenarios": {
+    "small_latency": {
+      "label": "Single small GET latency (sequential)",
+      "path": "/api/ping",
+      "payload_bytes": 57,
+      "warmup": 20,
+      "samples": 200,
+      "http": {
+        "samples": 200,
+        "median_ms": 0.3467,
+        "p95_ms": 0.4736,
+        "mean_ms": 0.345,
+        "min_ms": 0.2092,
+        "max_ms": 0.6986
+      },
+      "pulse": {
+        "samples": 200,
+        "median_ms": 0.2723,
+        "p95_ms": 0.8084,
+        "mean_ms": 0.4881,
+        "min_ms": 0.2337,
+        "max_ms": 16.9113
+      }
+    },
+    "concurrent": {
+      "label": "100 concurrent small GETs",
+      "path": "/api/ping",
+      "requests": 100,
+      "http_connection_pool_size": 10,
+      "pulse_connections": 1,
+      "http": {
+        "repeats": 3,
+        "total_ms_median": 124.9665,
+        "total_ms_all": [
+          175.0639,
+          96.7191,
+          124.9665
+        ],
+        "requests_per_second": 800.21
+      },
+      "pulse": {
+        "repeats": 3,
+        "total_ms_median": 16.3218,
+        "total_ms_all": [
+          16.1625,
+          48.3076,
+          16.3218
+        ],
+        "requests_per_second": 6126.79
+      }
+    },
+    "bytes_small": {
+      "label": "Bytes on wire, small GETs (fresh connection, via counting proxy)",
+      "path": "/api/ping",
+      "requests": 50,
+      "connections": 1,
+      "http": {
+        "client_to_server_bytes": 5100,
+        "server_to_client_bytes": 10350,
+        "total_bytes": 15450,
+        "bytes_per_request": 309.0
+      },
+      "pulse": {
+        "client_to_server_bytes": 4727,
+        "server_to_client_bytes": 7685,
+        "total_bytes": 12412,
+        "bytes_per_request": 248.24
+      }
+    },
+    "large_payload": {
+      "label": "Larger payload (~10 KiB JSON) latency + bytes",
+      "path": "/api/large",
+      "payload_bytes": 10240,
+      "latency": {
+        "warmup": 5,
+        "samples": 50,
+        "http": {
+          "samples": 50,
+          "median_ms": 1.0069,
+          "p95_ms": 1.8145,
+          "mean_ms": 1.8071,
+          "min_ms": 0.7321,
+          "max_ms": 36.8533
+        },
+        "pulse": {
+          "samples": 50,
+          "median_ms": 1.1498,
+          "p95_ms": 1.7036,
+          "mean_ms": 1.833,
+          "min_ms": 0.8533,
+          "max_ms": 31.9847
+        }
+      },
+      "bytes": {
+        "requests": 10,
+        "connections": 1,
+        "http": {
+          "client_to_server_bytes": 1030,
+          "server_to_client_bytes": 103930,
+          "total_bytes": 104960,
+          "bytes_per_request": 10496.0
+        },
+        "pulse": {
+          "client_to_server_bytes": 1017,
+          "server_to_client_bytes": 8435,
+          "total_bytes": 9452,
+          "bytes_per_request": 945.2
+        }
+      }
+    }
+  }
+}
